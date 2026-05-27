@@ -158,7 +158,7 @@ kubectl apply -f configmap-pod-properties.yaml
 - Check if the file is mounted
 
 ```
-kubectl exec app-with-config -- cat config/app.properties
+kubectl exec nginx-configmap-pod -- cat //etc/config/app.properties
 ```
 
   - Usage commands
@@ -167,7 +167,7 @@ kubectl get configmap
 kubectl create configmap app-config --from-file=app.properties
 kubectl describe configmap app-config
 kubectl apply -f configmap-pod-properties.yaml
-kubectl exec app-with-config -- cat config/app.properties
+kubectl exec nginx-configmap-pod -- cat //etc/config/app.properties
 kubectl delete configmap --all
 ```
 

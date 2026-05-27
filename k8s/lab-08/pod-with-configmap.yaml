@@ -1,0 +1,27 @@
+# Lab-01: Mount a ConfigMap as a file inside an nginx Pod
+# This demonstrates injecting an index.html via ConfigMap instead of baking it into the image.
+#
+# Prerequisites:
+#   kubectl create configmap html-config --from-file=index.html
+#
+# Usage:
+#   kubectl apply -f pod-with-configmap.yaml
+#   kubectl port-forward pod/html-pod 8080:80
+#   → http://localhost:8080
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: html-pod
+spec:
+  containers:
+  - name: nginx
+    image: nginx                  # Official nginx image; serves files from /usr/share/nginx/html/
+    volumeMounts:
+    - name: html-volume
+      mountPath: /usr/share/nginx/html/index.html  # Replace the default nginx welcome page
+      subPath: index.html         # Mount only this key from the ConfigMap, not the whole directory
+  volumes:
+  - name: html-volume
+    configMap:
+      name: html-config           # Must exist before applying this Pod (kubectl create configmap html-config --from-file=index.html)
