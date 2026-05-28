@@ -1,16 +1,39 @@
+# Lab-02: ClusterIP Service — internal-only access within the cluster
+#
+# This file bundles three resources in one manifest (separated by ---):
+#   1. Pod          — a single nginx instance
+#   2. ReplicaSet   — ensures 3 nginx replicas are always running
+#   3. Service      — routes traffic to any Pod labelled app=my-app
+#
+# ClusterIP is the DEFAULT service type. It gets a stable virtual IP inside the cluster.
+# No external access — only other Pods or port-forward can reach it.
+#
+# Apply:    kubectl apply -f my-pod-rs-svc.yaml
+# Test internally:
+#   kubectl exec -it example-pod -- sh
+#   curl http://example-service   (DNS name resolves to the ClusterIP automatically)
+# Test via port-forward:
+#   kubectl port-forward svc/example-service 8080:80
+#   open http://localhost:8080
+
+# ── Single Pod ───────────────────────────────────────────────────────────────
 apiVersion: v1
 kind: Pod
 metadata:
   name: example-pod
   labels:
-    app: my-app
+    app: my-app       # This label connects the Pod to the ReplicaSet selector and Service selector below
 spec:
   containers:
     - name: my-container
       image: nginx:latest
       ports:
         - containerPort: 80
+
 ---
+# ── ReplicaSet ────────────────────────────────────────────────────────────────
+# NOTE: The standalone Pod above and this ReplicaSet both have label app=my-app.
+# The RS will count the bare Pod as one of its replicas — so only 2 new Pods are created.
 apiVersion: apps/v1
 kind: ReplicaSet
 metadata:
@@ -32,16 +55,18 @@ spec:
           image: nginx:latest
           ports:
             - containerPort: 80
+
 ---
+# ── ClusterIP Service ─────────────────────────────────────────────────────────
 apiVersion: v1
 kind: Service
 metadata:
   name: example-service
 spec:
   selector:
-    app: my-app
+    app: my-app        # Load-balances across ALL Pods with this label (the Pod + RS replicas above)
   ports:
     - protocol: TCP
-      port: 80
-      targetPort: 80
-  type: ClusterIP
+      port: 80         # Port the Service listens on inside the cluster
+      targetPort: 80   # Port on the Pod — traffic is forwarded here
+  type: ClusterIP      # Default — internal cluster access only; no external exposure

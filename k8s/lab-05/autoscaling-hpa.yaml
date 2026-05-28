@@ -1,3 +1,27 @@
+# Lab-05: Horizontal Pod Autoscaler (HPA) setup
+#
+# HPA watches CPU/memory metrics and automatically adds or removes Pod replicas
+# to match demand — without any manual intervention.
+#
+# How it works:
+#   1. metrics-server scrapes CPU/memory from each node (install separately — see README).
+#   2. HPA compares current CPU usage to the target threshold (e.g. 10%).
+#   3. If usage > target → scale OUT (add Pods).  If usage < target → scale IN (remove Pods).
+#
+# IMPORTANT: resource.requests MUST be set on the container — HPA calculates usage as
+#   current_cpu / requests_cpu * 100%.  Without requests, HPA shows cpu: <unknown>.
+#
+# Create HPA after applying this file:
+#   kubectl autoscale deployment php-apache --cpu-percent=10 --min=1 --max=5
+#
+# Watch scaling live:
+#   kubectl get hpa --watch
+#
+# Trigger load (in a separate terminal):
+#   kubectl run -i --tty load-generator --rm --image=busybox:1.28 --restart=Never \
+#     -- sh -c "while sleep 0.01; do wget -q -O- http://php-apache; done"
+
+# ── php-apache Deployment ─────────────────────────────────────────────────────
 apiVersion: apps/v1
 kind: Deployment
 
@@ -5,7 +29,7 @@ metadata:
   name: php-apache
 
 spec:
-  replicas: 1
+  replicas: 1            # HPA will override this — starts at 1 and scales up under load
 
   selector:
     matchLabels:
@@ -19,26 +43,28 @@ spec:
     spec:
       containers:
         - name: php-apache
-          image: registry.k8s.io/hpa-example
+          image: registry.k8s.io/hpa-example   # Official K8s HPA demo image — burns CPU when hit
 
           resources:
             requests:
-              cpu: 50m
-              memory: 128Mi
-
+              cpu: 50m       # 50 millicores = 5% of one CPU core — HPA baseline for % calculation
+              memory: 128Mi  # Memory request — reserves space on the node scheduler
             limits:
-              cpu: 200m
-              memory: 256Mi
+              cpu: 200m      # Pod can burst up to 200m but will be throttled beyond this
+              memory: 256Mi  # Pod will be OOMKilled if it exceeds this limit
 
           ports:
             - containerPort: 80
 
 ---
+# ── Service ───────────────────────────────────────────────────────────────────
+# ClusterIP service — the load-generator Pod uses this DNS name (http://php-apache)
+# to send requests to random replicas, distributing CPU load across all Pods.
 apiVersion: v1
 kind: Service
 
 metadata:
-  name: php-apache
+  name: php-apache    # DNS name inside the cluster; curl/wget uses this directly
 
 spec:
   selector:

@@ -1,10 +1,32 @@
+# Lab-03: Ingress — path-based routing from a single hostname to multiple Services
+#
+# Why Ingress?
+#   Without Ingress you'd need one LoadBalancer/NodePort per app → expensive and hard to manage.
+#   Ingress lets one entry point (the NGINX controller) route /cats, /dogs, /beards
+#   to completely separate backend Services — like a reverse proxy.
+#
+# Traffic flow:
+#   Browser → NGINX Ingress Controller (port 80) → animals.local/cats → cats-service:80 → cats Pod:5678
+#
+# Prerequisites:
+#   1. kind cluster created with kind-ingress.yml (ports 80/443 mapped)
+#   2. NGINX Ingress Controller installed (see README)
+#   3. Add to hosts file: 127.0.0.1 animals.local
+#
+# Apply:  kubectl apply -f animals-ingress.yml
+# Test:   curl http://animals.local/cats
+#         curl http://animals.local/dogs
+#         curl http://animals.local/beards
+
+# ── Cats Deployment ───────────────────────────────────────────────────────────
+# Deployment (not ReplicaSet) — gives us rolling updates and rollback capability
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: cats-app
 
 spec:
-  replicas: 2
+  replicas: 2          # 2 replicas means the Ingress controller distributes requests across both Pods
 
   selector:
     matchLabels:
@@ -18,7 +40,7 @@ spec:
     spec:
       containers:
         - name: cats-container
-          image: hashicorp/http-echo
+          image: hashicorp/http-echo   # Tiny HTTP server that echoes static text — great for routing demos
 
           args:
             - "-text=Cats App"
@@ -27,6 +49,9 @@ spec:
             - containerPort: 5678
 
 ---
+# ── Cats Service (ClusterIP) ──────────────────────────────────────────────────
+# Services here are ClusterIP (default) — they are INTERNAL.
+# The Ingress controller (inside the cluster) reaches them; no NodePort needed.
 apiVersion: v1
 kind: Service
 metadata:
@@ -34,13 +59,14 @@ metadata:
 
 spec:
   selector:
-    app: cats
+    app: cats          # Forwards to any Pod with label app=cats
 
   ports:
-    - port: 80
-      targetPort: 5678
+    - port: 80         # Ingress backend points to this port
+      targetPort: 5678 # Actual port the container listens on
 
 ---
+# ── Dogs Deployment ───────────────────────────────────────────────────────────
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -70,6 +96,7 @@ spec:
             - containerPort: 5678
 
 ---
+# ── Dogs Service ──────────────────────────────────────────────────────────────
 apiVersion: v1
 kind: Service
 metadata:
@@ -84,25 +111,73 @@ spec:
       targetPort: 5678
 
 ---
+# ── Beards Deployment ─────────────────────────────────────────────────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: beards-app
+
+spec:
+  replicas: 2
+
+  selector:
+    matchLabels:
+      app: beards
+
+  template:
+    metadata:
+      labels:
+        app: beards
+
+    spec:
+      containers:
+        - name: beards-container
+          image: hashicorp/http-echo
+
+          args:
+            - "-text=Beards App"
+
+          ports:
+            - containerPort: 5678
+
+---
+# ── Beards Service ────────────────────────────────────────────────────────────
+apiVersion: v1
+kind: Service
+metadata:
+  name: beards-service
+
+spec:
+  selector:
+    app: beards
+
+  ports:
+    - port: 80
+      targetPort: 5678
+
+---
+# ── Ingress Resource ──────────────────────────────────────────────────────────
+# The Ingress object itself is just configuration — it has no effect unless an
+# Ingress Controller (here: NGINX) is installed and watching for these objects.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: animals-ingress
 
 spec:
-  ingressClassName: nginx
+  ingressClassName: nginx   # Tells K8s which Ingress Controller should handle this resource
 
   rules:
-    - host: animals.local
+    - host: animals.local   # The HTTP Host header must match this; add it to /etc/hosts
 
       http:
         paths:
           - path: /cats
-            pathType: Prefix
+            pathType: Prefix   # Prefix matches /cats, /cats/, /cats/anything
 
             backend:
               service:
-                name: cats-service
+                name: cats-service   # Must match the Service name above exactly
 
                 port:
                   number: 80
@@ -113,6 +188,16 @@ spec:
             backend:
               service:
                 name: dogs-service
+
+                port:
+                  number: 80
+
+          - path: /beards
+            pathType: Prefix
+
+            backend:
+              service:
+                name: beards-service
 
                 port:
                   number: 80

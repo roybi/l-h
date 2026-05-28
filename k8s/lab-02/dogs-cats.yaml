@@ -1,14 +1,30 @@
+# Lab-02: NodePort Service — expose Pods to traffic from outside the cluster
+#
+# Service types recap:
+#   ClusterIP  (default) — internal only, reachable only within the cluster
+#   NodePort           — opens a port on every node; external traffic hits <NodeIP>:<nodePort>
+#   LoadBalancer       — provisions a cloud load balancer (not available in kind without extra config)
+#
+# NodePort range: 30000-32767 (Kubernetes default)
+# Traffic flow:  Browser -> Node:30001 -> Service:80 -> Pod:5678
+#
+# Apply:  kubectl apply -f dogs-cats.yaml
+# Test:   kubectl port-forward service/cats-service 30001:80
+#         kubectl port-forward service/dogs-service 30002:80
+#         then open http://localhost:30001 and http://localhost:30002
+
+# ── Cats ReplicaSet ──────────────────────────────────────────────────────────
 apiVersion: apps/v1
 kind: ReplicaSet
 metadata:
   name: cats-rs
 
 spec:
-  replicas: 3
+  replicas: 3          # 3 identical Pods run in parallel for availability
 
   selector:
     matchLabels:
-      app: cats
+      app: cats        # Service below uses this same label to find its target Pods
 
   template:
     metadata:
@@ -18,31 +34,33 @@ spec:
     spec:
       containers:
         - name: cats-container
-          image: hashicorp/http-echo
+          image: hashicorp/http-echo   # Lightweight image that replies with a configurable text string
           args:
-            - "-text=Cats App"
+            - "-text=Cats App"         # The text returned on every HTTP request
 
           ports:
-            - containerPort: 5678
+            - containerPort: 5678      # http-echo listens on 5678 by default
 
 ---
+# ── Cats Service (NodePort) ──────────────────────────────────────────────────
 apiVersion: v1
 kind: Service
 metadata:
   name: cats-service
 
 spec:
-  type: NodePort
+  type: NodePort       # Makes the service reachable from outside the cluster via a port on the Node
 
   selector:
-    app: cats
+    app: cats          # Routes traffic only to Pods with label app=cats
 
   ports:
-    - port: 80
-      targetPort: 5678
-      nodePort: 30001
+    - port: 80         # Port exposed on the Service (cluster-internal)
+      targetPort: 5678 # Port on the Pod container — must match containerPort above
+      nodePort: 30001  # Port opened on every Node — access via <NodeIP>:30001 from outside
 
 ---
+# ── Dogs ReplicaSet ──────────────────────────────────────────────────────────
 apiVersion: apps/v1
 kind: ReplicaSet
 metadata:
@@ -71,6 +89,7 @@ spec:
             - containerPort: 5678
 
 ---
+# ── Dogs Service (NodePort) ──────────────────────────────────────────────────
 apiVersion: v1
 kind: Service
 metadata:
@@ -85,4 +104,4 @@ spec:
   ports:
     - port: 80
       targetPort: 5678
-      nodePort: 30002
+      nodePort: 30002  # Different nodePort from cats — each service needs a unique port

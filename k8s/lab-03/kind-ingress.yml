@@ -1,0 +1,26 @@
+# Lab-03: kind cluster config for Ingress testing
+#
+# Why this config?
+#   kind runs Kubernetes inside Docker containers on your laptop.
+#   By default, no ports on the kind "node" container are accessible from your host machine.
+#   extraPortMappings punches holes: host:80 → container:80, host:443 → container:443
+#   This lets the NGINX Ingress Controller (which listens inside the container on 80/443)
+#   receive real browser/curl requests from your machine.
+#
+# Create cluster: kind create cluster --name ingress-lab --config kind-ingress.yml
+# Delete cluster: kind delete cluster --name ingress-lab
+
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+
+nodes:
+  - role: control-plane   # Single-node cluster (control-plane also runs workloads in kind)
+
+    extraPortMappings:
+      - containerPort: 80    # NGINX Ingress Controller HTTP port inside the node container
+        hostPort: 80         # Accessible as http://localhost on your machine
+        protocol: TCP
+
+      - containerPort: 443   # NGINX Ingress Controller HTTPS port
+        hostPort: 443        # Accessible as https://localhost on your machine
+        protocol: TCP

@@ -1,13 +1,35 @@
+# Lab-06: Headless Service for StatefulSet
+#
+# What is a Headless Service?
+#   A normal Service gets a single virtual ClusterIP and load-balances across its Pods.
+#   A Headless Service (clusterIP: None) has NO virtual IP — instead, DNS returns the
+#   individual IP of EACH Pod directly.
+#
+# Why does StatefulSet need this?
+#   StatefulSets give each Pod a stable, predictable DNS name:
+#     <pod-name>.<service-name>.<namespace>.svc.cluster.local
+#   For example:
+#     web-0.nginx.default.svc.cluster.local  → always resolves to Pod web-0
+#     web-1.nginx.default.svc.cluster.local  → always resolves to Pod web-1
+#
+#   This stable identity is critical for stateful apps like databases where
+#   clients need to talk to a SPECIFIC replica (e.g., the primary DB node), not
+#   a random one chosen by a load balancer.
+#
+# Apply:   kubectl create -f service.yaml
+# Verify:  kubectl get svc nginx
+#          kubectl run test --rm -it --image=busybox -- nslookup nginx.default.svc.cluster.local
+
 apiVersion: v1
 kind: Service
 metadata:
-  name: nginx
+  name: nginx          # Referenced by StatefulSet's spec.serviceName — MUST match exactly
   labels:
     app: nginx
 spec:
   ports:
   - port: 80
     name: web
-  clusterIP: None
+  clusterIP: None      # THIS makes it headless — no load-balancing, direct Pod DNS entries instead
   selector:
-    app: nginx
+    app: nginx         # Only Pods with this label get a DNS entry via this headless service

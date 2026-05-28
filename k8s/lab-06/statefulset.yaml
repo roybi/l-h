@@ -1,3 +1,22 @@
+# Lab-06: StatefulSet — for apps that need stable identity and persistent storage
+#
+# StatefulSet vs Deployment:
+#   Deployment    → Pods are interchangeable, any Pod can replace any other
+#   StatefulSet   → Each Pod has a unique, stable identity: web-0, web-1, web-2
+#                   If web-1 is deleted, a NEW web-1 is recreated (not web-3)
+#
+# Three guarantees StatefulSet provides:
+#   1. Stable network identity  — <pod>.<headless-svc>.<ns>.svc.cluster.local is permanent
+#   2. Persistent storage       — each Pod gets its OWN PVC; data survives Pod restarts
+#   3. Ordered operations       — Pods start 0→1→2 and stop 2→1→0 (controlled sequencing)
+#
+# Use cases: MySQL, PostgreSQL, Kafka, Elasticsearch, ZooKeeper, etcd
+#
+# Apply:   kubectl create -f service.yaml   (headless service FIRST)
+#          kubectl create -f statefulset.yaml
+# Watch:   kubectl get pods -l app=nginx --watch
+# Verify:  kubectl get pvc   (each Pod gets its own www-web-N PVC)
+
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -5,30 +24,38 @@ metadata:
 spec:
   selector:
     matchLabels:
-      app: nginx # Label selector that determines which Pods belong to the StatefulSet
-                 # Must match spec: template: metadata: labels
-  serviceName: "nginx"
-  replicas: 3
+      app: nginx   # Label selector — must match spec.template.metadata.labels below
+
+  serviceName: "nginx"   # Name of the headless Service — used to build stable DNS names for each Pod
+                         # e.g. web-0.nginx.default.svc.cluster.local
+
+  replicas: 3            # Creates web-0, web-1, web-2 — each with its own PVC (www-web-0, www-web-1, www-web-2)
+
   template:
     metadata:
       labels:
-        app: nginx # Pod template's label selector
+        app: nginx   # Must match spec.selector.matchLabels above
     spec:
-      terminationGracePeriodSeconds: 10
+      terminationGracePeriodSeconds: 10   # Gives the container 10s to shut down gracefully before SIGKILL
       containers:
       - name: nginx
-        image: gcrcontainer/nginx-slim:0.20
+        image: gcrcontainer/nginx-slim:0.20   # Lightweight nginx; change to :0.26 in lab step-07 rolling update
         ports:
         - containerPort: 80
           name: web
         volumeMounts:
         - name: www
-          mountPath: /usr/share/nginx/html
+          mountPath: /usr/share/nginx/html   # Each Pod serves its own unique data from its own PVC
+
+  # volumeClaimTemplates: automatically creates one PVC per Pod replica
+  # Unlike a Deployment (shared volume), each StatefulSet Pod gets EXCLUSIVE storage.
+  # PVC names follow pattern: <template-name>-<pod-name>  (e.g. www-web-0, www-web-1)
+  # PVCs are NOT deleted when the StatefulSet is deleted — data is preserved intentionally.
   volumeClaimTemplates:
   - metadata:
-      name: www
+      name: www              # Matches the volumeMount name above
     spec:
-      accessModes: [ "ReadWriteOnce" ]
+      accessModes: [ "ReadWriteOnce" ]   # Only one Pod can mount this PVC at a time (suitable for most DBs)
       resources:
         requests:
-          storage: 1Gi
+          storage: 1Gi       # Each Pod gets 1 GiB of dedicated storage

@@ -1,3 +1,18 @@
+# Lab-04: Deployment — the standard way to run stateless applications in Kubernetes
+#
+# Why Deployment over bare ReplicaSet?
+#   Deployment wraps a ReplicaSet and adds:
+#     - Rolling updates: replace Pods gradually with zero downtime
+#     - Rollback:        revert to a previous version instantly
+#     - Revision history: tracks every change you make
+#
+# This file starts with nginx:1.21 — we will then apply first-deployment-latest-nginx.yaml
+# (which uses nginx:latest) to trigger a rolling update and observe the rollout.
+#
+# Apply:   kubectl apply -f first-deployment.yaml
+# Watch:   kubectl rollout status deployment example-deployment
+# History: kubectl rollout history deployment example-deployment
+
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -5,17 +20,22 @@ metadata:
   labels:
     app: example-app
 spec:
-  replicas: 3
+  replicas: 3            # 3 Pods run in parallel — the rolling update keeps at least 2 up during changes
   selector:
     matchLabels:
-      app: example-app
-  template:
+      app: example-app   # Deployment manages Pods with this label; NEVER change after creation
+  strategy:
+    type: RollingUpdate  # Default strategy — replaces Pods gradually to avoid downtime
+    rollingUpdate:
+      maxUnavailable: 1  # At most 1 Pod can be unavailable during the update (protects availability)
+      maxSurge: 1        # At most 1 extra Pod can be created above the desired count (speeds up rollout)
+  template:              # Pod blueprint — every replica looks like this
     metadata:
       labels:
         app: example-app
     spec:
       containers:
       - name: example-container
-        image: nginx:1.21
+        image: nginx:1.21   # Pinned version — run first-deployment-latest-nginx.yaml to update to latest
         ports:
         - containerPort: 80

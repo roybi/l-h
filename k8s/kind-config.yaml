@@ -1,16 +1,30 @@
+# kind cluster configuration for the main k8s labs (lab-01 through lab-06)
+#
+# kind (Kubernetes IN Docker) runs a full K8s cluster using Docker containers as "nodes".
+# This config creates a 2-node cluster: 1 control-plane + 1 worker.
+#
+# extraPortMappings: allow services running inside the cluster (NodePort/port-forward)
+# to be reached from your laptop browser.
+# Format: containerPort (inside the kind node container) → hostPort (your laptop)
+#
+# Create: kind create cluster --name kind-01 --config kind-config.yaml
+# Delete: kind delete cluster --name kind-01
+# Check:  kubectl get nodes
+
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 nodes:
-- role: control-plane
+- role: control-plane          # Runs the K8s API server, scheduler, and controller manager
   extraPortMappings:
-  - containerPort: 30000
-    hostPort: 30000
-    listenAddress: "0.0.0.0"
-- role: worker
+  - containerPort: 30000       # NodePort range starts at 30000
+    hostPort: 30000            # Accessible at localhost:30000 on your machine
+    listenAddress: "0.0.0.0"   # Listen on all interfaces (not just loopback)
+
+- role: worker                 # Runs actual application Pods
   extraPortMappings:
-  - containerPort: 30001
-    hostPort: 3000
+  - containerPort: 30001       # dogs-cats lab uses nodePort 30001 for cats-service
+    hostPort: 3000             # Access via localhost:3000  (note: mapped to 3000, not 30001)
     listenAddress: "0.0.0.0"
-  - containerPort: 30002
-    hostPort: 8000
+  - containerPort: 30002       # dogs-cats lab uses nodePort 30002 for dogs-service
+    hostPort: 8000             # Access via localhost:8000
     listenAddress: "0.0.0.0"

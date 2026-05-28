@@ -1,3 +1,18 @@
+# Lab-01: ReplicaSet — guarantees N identical Pod copies are always running
+#
+# How it works:
+#   - The ReplicaSet controller constantly compares desired replicas vs actual running pods.
+#   - If a Pod crashes or its node dies, a new Pod is automatically created to replace it.
+#   - Scaling up/down: kubectl scale rs example-replicaset --replicas=5
+#
+# Key limitation: ReplicaSets have no built-in rolling-update or rollback.
+#   --> In practice always use a Deployment (lab-04) which wraps a ReplicaSet and adds those features.
+#
+# Apply:    kubectl apply -f my-first-replicaset.yaml
+# Inspect:  kubectl get rs
+#           kubectl describe rs example-replicaset
+# Scale:    kubectl edit rs example-replicaset   (change replicas and save)
+
 apiVersion: apps/v1
 kind: ReplicaSet
 metadata:
@@ -5,14 +20,14 @@ metadata:
   labels:
     app: my-app
 spec:
-  replicas: 3
+  replicas: 3          # Desired number of Pod copies — the ReplicaSet will always try to match this count
   selector:
     matchLabels:
-      app: my-app
-  template:
+      app: my-app      # Selector MUST match the Pod template labels below; changing this orphans existing Pods
+  template:            # Pod blueprint — every new Pod the RS creates will look exactly like this
     metadata:
       labels:
-        app: my-app
+        app: my-app    # Must match spec.selector.matchLabels above
     spec:
       containers:
         - name: my-container

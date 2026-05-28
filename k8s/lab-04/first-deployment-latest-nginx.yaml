@@ -1,7 +1,24 @@
+# Lab-04: Rolling update — upgrade the Deployment from nginx:1.21 to nginx:latest
+#
+# What happens when you apply this file?
+#   1. Kubernetes detects the image changed (1.21 → latest).
+#   2. A new ReplicaSet is created for the new version.
+#   3. New Pods are started one at a time (maxSurge: 1).
+#   4. Old Pods are terminated one at a time (maxUnavailable: 1).
+#   5. Traffic keeps flowing — at least 2 of 3 Pods are always up.
+#
+# Apply + watch:
+#   kubectl apply -f first-deployment-latest-nginx.yaml
+#   kubectl rollout status deployment example-deployment
+#
+# Rollback if something goes wrong:
+#   kubectl rollout undo deployment example-deployment
+#   kubectl rollout history deployment example-deployment   (see all revisions)
+
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: example-deployment
+  name: example-deployment   # Same name as first-deployment.yaml — kubectl apply patches the existing Deployment
   labels:
     app: example-app
 spec:
@@ -9,6 +26,11 @@ spec:
   selector:
     matchLabels:
       app: example-app
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 1
   template:
     metadata:
       labels:
@@ -16,6 +38,6 @@ spec:
     spec:
       containers:
       - name: example-container
-        image: nginx:latest
+        image: nginx:latest   # Changed from nginx:1.21 — this single line triggers the rolling update
         ports:
         - containerPort: 80
