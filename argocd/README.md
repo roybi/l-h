@@ -38,7 +38,7 @@ kubectl get svc -n argocd
 kubectl get svc -n argocd -o wide --watch
 
  # Run the NodePort locally
-kubectl patch svc argocd-server -n argocd   -p '{"spec": {"type": "NodePort"}}'
+ kubectl patch svc argocd-server -n argocd -p '{\"spec\": {\"type\": \"NodePort\"}}'
 kubectl get svc -n argocd
 kubectl get svc -n argocd -o wide --watch
 kubectl port-forward svc/argocd-server -n argocd 8080:443

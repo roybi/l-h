@@ -1,5 +1,5 @@
 FROM alpine:3.19
-RUN apk add --no-cache python3
+RUN apk add --no-cache python3 && apk add ncdu
 WORKDIR /app
 COPY index.html .
 ENV PORT=5022

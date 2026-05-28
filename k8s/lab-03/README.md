@@ -15,7 +15,7 @@ kind get clusters
 ```
 - Create kind cluster with port mapping
 ```
-tee kind-ingress.yml <<EOF
+tee kind-ingress.yaml <<EOF
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 
@@ -34,7 +34,7 @@ EOF
 ```
 - Execute ingress-lab cluster, type the command if copy past not work
 ```
-kind create cluster --name ingress-lab --config kind-ingress.yml
+kind create cluster --name ingress-lab --config new-animal-ingress.yml
 ```
 - Install NGINX Ingress Controller type
 ```
@@ -50,7 +50,7 @@ kubectl wait --namespace ingress-nginx \
 
 - Run the deployment files
 ```
-kubectl apply -f animals-ingress.yml
+kubectl apply -f new-animals-ingress.yml
 ```
 ## Test
 
